@@ -12,6 +12,30 @@ export default function CustomerPage({ renderLayout }) {
   const [form, setForm] = useState({})
   const [editId, setEditId] = useState(null)
   const [saving, setSaving] = useState(false)
+  const [ocrLoading, setOcrLoading] = useState(false)
+
+  const uploadBizLicense = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setOcrLoading(true)
+    try {
+      const token = localStorage.getItem('erp_token')
+      const fd = new FormData(); fd.append('file', file)
+      const r = await fetch('/api/ocr/biz-license', { method:'POST', headers: token?{Authorization:'Bearer '+token}:{}, body: fd })
+      const d = await r.json()
+      if (!r.ok) throw new Error(d.detail || '인식 실패')
+      // 인식된 값만 채움(빈값은 기존 유지)
+      setForm(p => {
+        const next = { ...p }
+        for (const k of ['name','ceo','biz_no','addr','biz_type','biz_item']) {
+          if (d.fields[k]) next[k] = d.fields[k]
+        }
+        return next
+      })
+      showToast('사업자등록증에서 정보를 불러왔습니다. 확인 후 저장하세요')
+    } catch(err){ showToast(err.message,'error') }
+    finally { setOcrLoading(false); e.target.value='' }
+  }
 
   const openForm = (c) => {
     setForm(c ? {...c} : {name:'',ceo:'',biz_no:'',addr:'',phone:'',email:'',type:'법인',biz_type:'',biz_item:'',tax_manager:'',tax_phone:'',tax_email:''})
@@ -83,6 +107,14 @@ export default function CustomerPage({ renderLayout }) {
       </TableWrap>
 
       <Modal open={modal} onClose={()=>setModal(false)} title={editId?'거래처 수정':'거래처 추가'}>
+        <div style={{marginBottom:16,padding:'12px 14px',background:'var(--surface2)',border:'1px dashed var(--border)',borderRadius:8,display:'flex',alignItems:'center',gap:12,flexWrap:'wrap'}}>
+          <span style={{fontSize:12,fontWeight:600,color:'var(--label)'}}>📄 사업자등록증 자동입력</span>
+          <label style={{cursor:'pointer'}}>
+            <span style={{display:'inline-block',padding:'6px 12px',background:'var(--accent)',color:'#fff',borderRadius:6,fontSize:12}}>{ocrLoading?'인식 중...':'파일 업로드'}</span>
+            <input type="file" accept="image/*,.pdf" onChange={uploadBizLicense} disabled={ocrLoading} style={{display:'none'}} />
+          </label>
+          <span style={{fontSize:11,color:'var(--muted)'}}>이미지/PDF 업로드 시 상호·대표자·사업자번호·주소·업태·종목 자동 인식</span>
+        </div>
         <FormGrid>
           <FormGroup label="상호" full><Input value={form.name} onChange={f('name')} placeholder="(주)회사명" /></FormGroup>
           <FormGroup label="대표자"><Input value={form.ceo} onChange={f('ceo')} /></FormGroup>

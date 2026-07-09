@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from database import engine, Base, init_db
 import models
-from routers import customer, product, quotation, order, tax, contract, auth, receivable, payable, account, convert, admin
+from routers import customer, product, quotation, order, tax, contract, auth, receivable, payable, account, convert, ocr, admin
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s — %(message)s")
 logger = logging.getLogger(__name__)
@@ -50,6 +50,7 @@ app.include_router(receivable.router)
 app.include_router(payable.router)
 app.include_router(account.router)
 app.include_router(convert.router)
+app.include_router(ocr.router)
 
 
 def get_static_path():
