@@ -33,6 +33,8 @@ export const api = {
   getCompanies: () => req('GET', '/admin/companies'),
   setCompanyPlan: (id, plan) => req('PATCH', '/admin/companies/' + id + '/plan', { plan }),
   toggleCompanyActive: (id) => req('PATCH', '/admin/companies/' + id + '/active'),
+  approveCompany: (id) => req('POST', '/admin/companies/' + id + '/approve'),
+  rejectCompany: (id) => req('POST', '/admin/companies/' + id + '/reject'),
 
   getCustomers: () => req('GET', '/customers'),
   createCustomer: (d) => req('POST', '/customers', d),

@@ -7,6 +7,7 @@ export default function LoginPage({ onLogin }) {
   const [login, setLogin] = useState({ email: '', password: '' })
   const [signup, setSignup] = useState({ company_name: '', name: '', email: '', password: '', biz_no: '' })
   const [err, setErr] = useState('')
+  const [notice, setNotice] = useState('')
   const [loading, setLoading] = useState(false)
 
   function persist(data) {
@@ -17,7 +18,7 @@ export default function LoginPage({ onLogin }) {
 
   async function submitLogin(e) {
     e.preventDefault()
-    setLoading(true); setErr('')
+    setLoading(true); setErr(''); setNotice('')
     try {
       const data = await api.login(login)
       persist(data)
@@ -29,11 +30,18 @@ export default function LoginPage({ onLogin }) {
     setLoading(true); setErr('')
     try {
       const data = await api.signup(signup)
-      persist(data)
+      if (data.pending) {
+        setLogin({ email: signup.email, password: '' })
+        setSignup({ company_name: '', name: '', email: '', password: '', biz_no: '' })
+        setTab('login')
+        setNotice('가입을 신청했습니다. 관리자가 승인하면 로그인할 수 있습니다.')
+      } else {
+        persist(data)
+      }
     } catch (e) { setErr(e.message) } finally { setLoading(false) }
   }
 
-  const switchTab = (t) => { setTab(t); setErr('') }
+  const switchTab = (t) => { setTab(t); setErr(''); setNotice('') }
 
   const tabStyle = (active) => ({
     flex: 1, padding: '10px 0', textAlign: 'center', cursor: 'pointer',
@@ -64,6 +72,11 @@ export default function LoginPage({ onLogin }) {
 
         {tab === 'login' ? (
           <form onSubmit={submitLogin}>
+            {notice && (
+              <p role="status" style={{ background: 'var(--surface2)', border: '1px solid var(--success)', borderRadius: 6, padding: '10px 12px', fontSize: 13, lineHeight: 1.6, marginBottom: 16 }}>
+                {notice}
+              </p>
+            )}
             <div style={{ marginBottom: 16 }}>
               <FormGroup label="이메일">
                 <Input type="email" value={login.email} onChange={v => setLogin(f => ({ ...f, email: v }))} placeholder="you@company.com" />
@@ -108,13 +121,13 @@ export default function LoginPage({ onLogin }) {
             </div>
             {err && <p style={{ color: 'var(--danger)', fontSize: 13, marginBottom: 12 }}>{err}</p>}
             <Btn variant="primary" type="submit" disabled={loading} style={{ width: '100%', justifyContent: 'center' }}>
-              {loading ? '가입 중...' : '회원가입'}
+              {loading ? '신청 중...' : '가입 신청'}
             </Btn>
           </form>
         )}
 
         <p style={{ marginTop: 18, fontSize: 12, color: 'var(--muted)', textAlign: 'center' }}>
-          무료로 시작하세요
+          {tab === 'signup' ? '가입을 신청하면 관리자가 확인한 뒤 승인합니다' : '무료로 시작하세요'}
         </p>
       </div>
     </div>

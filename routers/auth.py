@@ -1,4 +1,4 @@
-import hashlib, os, hmac, jwt
+import hashlib, logging, os, hmac, sys, jwt
 from datetime import datetime, timedelta, date
 from fastapi import APIRouter, HTTPException, Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
@@ -8,12 +8,17 @@ from database import get_db
 import models
 from routers.validators import check_biz_no, check_email
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 bearer = HTTPBearer(auto_error=False)
 
 SECRET = os.environ.get("ERP_SECRET", "mini-erp-secret-key-change-in-prod")
 SUPERADMIN_EMAIL = os.environ.get("ERP_ADMIN_EMAIL", "admin@axiosoft.co.kr")
 SUPERADMIN_PASS = os.environ.get("ERP_ADMIN_PASS", "admin1234")
+
+# 웹 서버에서는 가입해도 슈퍼관리자가 승인해야 로그인할 수 있다.
+# 각자 PC 에서 혼자 쓰는 exe 는 승인할 사람이 따로 없어 바로 쓰게 둔다.
+SIGNUP_APPROVAL = not getattr(sys, "frozen", False)
 
 
 def hash_pw(password: str) -> str:
@@ -40,6 +45,12 @@ def make_token(user) -> str:
         "exp": datetime.utcnow() + timedelta(hours=12),
     }
     return jwt.encode(payload, SECRET, algorithm="HS256")
+
+
+def is_pending(company, users) -> bool:
+    """가입 승인 대기인지. 업체와 계정이 모두 꺼져 있으면 아직 승인 전이다.
+    승인했던 업체를 '정지'하면 업체만 꺼지고 계정은 켜진 채로 남아 구분된다."""
+    return not company.active and bool(users) and not any(u.active for u in users)
 
 
 class SignupIn(BaseModel):
@@ -72,11 +83,15 @@ def signup(body: SignupIn, db: Session = Depends(get_db)):
     if len(body.password) < 6:
         raise HTTPException(400, "비밀번호는 6자 이상이어야 합니다")
     today = str(date.today())
-    company = models.Company(name=body.company_name, biz_no=body.biz_no, plan="free", active=True, created_at=today)
+    company = models.Company(name=body.company_name, biz_no=body.biz_no, plan="free",
+                             active=not SIGNUP_APPROVAL, created_at=today)
     db.add(company); db.flush()
     user = models.User(company_id=company.id, email=body.email, password_hash=hash_pw(body.password),
-                       name=body.name, role="owner", active=True, created_at=today)
+                       name=body.name, role="owner", active=not SIGNUP_APPROVAL, created_at=today)
     db.add(user); db.commit(); db.refresh(user)
+    if SIGNUP_APPROVAL:
+        logger.info("[AUTH] 가입 신청 — 업체 %s", company.id)
+        return {"pending": True}  # 승인 전에는 토큰을 주지 않는다
     return {"token": make_token(user), "user": {"email": user.email, "name": user.name, "role": user.role, "company": company.name}}
 
 
@@ -90,9 +105,11 @@ def login(body: LoginIn, db: Session = Depends(get_db)):
     user = db.query(models.User).filter_by(email=body.email).first()
     if not user or not verify_pw(body.password, user.password_hash):
         raise HTTPException(401, "이메일 또는 비밀번호가 올바르지 않습니다")
+    company = db.query(models.Company).filter_by(id=user.company_id).first()
+    if company and is_pending(company, db.query(models.User).filter_by(company_id=company.id).all()):
+        raise HTTPException(403, "가입 승인을 기다리고 있습니다. 관리자가 승인하면 로그인할 수 있습니다")
     if not user.active:
         raise HTTPException(403, "비활성화된 계정입니다")
-    company = db.query(models.Company).filter_by(id=user.company_id).first()
     if company and not company.active:
         raise HTTPException(403, "정지된 업체입니다. 관리자에게 문의하세요")
     return {"token": make_token(user),
