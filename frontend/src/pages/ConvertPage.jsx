@@ -31,6 +31,7 @@ export default function ConvertPage({ renderLayout }) {
         headers: token ? { Authorization: 'Bearer ' + token } : {},
         body: fd,
       })
+      if (r.status === 401) throw new Error('로그인 시간이 지났습니다. 다시 로그인하세요.')
       if (!r.ok) throw new Error('변환 실패')
       const data = await r.json()
       setItems(data.items || [])
