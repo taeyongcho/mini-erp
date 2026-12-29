@@ -46,9 +46,38 @@ export default function AdminPage({ user, onLogout }) {
     }
   }
 
-  const total = companies.length
-  const proCount = companies.filter(c => c.plan === 'pro').length
-  const freeCount = companies.filter(c => c.plan === 'free').length
+  async function approve(c) {
+    setBusy(c.id)
+    try {
+      await api.approveCompany(c.id)
+      toast('가입을 승인했습니다')
+      await load()
+    } catch (e) {
+      toast(e.message, 'error')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function reject(c) {
+    if (!window.confirm(`'${c.name}' 가입 신청을 거절할까요? 신청 내용이 지워지며 되돌릴 수 없습니다.`)) return
+    setBusy(c.id)
+    try {
+      await api.rejectCompany(c.id)
+      toast('가입 신청을 거절했습니다')
+      await load()
+    } catch (e) {
+      toast(e.message, 'error')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const requests = companies.filter(c => c.pending)
+  const joined = companies.filter(c => !c.pending)
+  const total = joined.length
+  const proCount = joined.filter(c => c.plan === 'pro').length
+  const freeCount = joined.filter(c => c.plan === 'free').length
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg)', fontFamily: 'var(--sans)', color: 'var(--text)' }}>
@@ -62,11 +91,46 @@ export default function AdminPage({ user, onLogout }) {
       </div>
 
       <div style={{ padding: 24 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 16, marginBottom: 24 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 16, marginBottom: 24 }}>
+          <StatCard label="승인 대기" value={requests.length} color={requests.length ? 'var(--warn)' : 'var(--muted)'} />
           <StatCard label="총 업체수" value={total} />
           <StatCard label="PRO 업체" value={proCount} color="var(--accent2)" />
           <StatCard label="무료 업체" value={freeCount} color="var(--muted)" />
         </div>
+
+        {requests.length > 0 && (
+          <div style={{ marginBottom: 24 }}>
+            <TableWrap title="가입 신청" count={requests.length}>
+              <thead>
+                <tr>
+                  <Th>업체명</Th>
+                  <Th>사업자번호</Th>
+                  <Th>신청자</Th>
+                  <Th>이메일</Th>
+                  <Th>신청일</Th>
+                  <Th>관리</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {requests.map(c => (
+                  <tr key={c.id}>
+                    <Td>{c.name || '-'}</Td>
+                    <Td mono>{c.biz_no || '-'}</Td>
+                    <Td>{c.applicant?.name || '-'}</Td>
+                    <Td>{c.applicant?.email || '-'}</Td>
+                    <Td mono>{c.created_at}</Td>
+                    <Td>
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        <Btn variant="success" size="sm" disabled={busy === c.id} onClick={() => approve(c)}>승인</Btn>
+                        <Btn variant="danger" size="sm" disabled={busy === c.id} onClick={() => reject(c)}>거절</Btn>
+                      </div>
+                    </Td>
+                  </tr>
+                ))}
+              </tbody>
+            </TableWrap>
+          </div>
+        )}
 
         <TableWrap title="업체 목록" count={total}>
           <thead>
@@ -84,9 +148,9 @@ export default function AdminPage({ user, onLogout }) {
           <tbody>
             {loading ? (
               <tr><Td>불러오는 중...</Td></tr>
-            ) : companies.length === 0 ? (
+            ) : joined.length === 0 ? (
               <tr><Td>등록된 업체가 없습니다</Td></tr>
-            ) : companies.map(c => (
+            ) : joined.map(c => (
               <tr key={c.id}>
                 <Td>{c.name}</Td>
                 <Td mono>{c.biz_no || '-'}</Td>
