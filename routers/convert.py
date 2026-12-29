@@ -1,10 +1,11 @@
-from fastapi import APIRouter, UploadFile, File, HTTPException
+from fastapi import APIRouter, Depends, UploadFile, File, HTTPException
 import io
+from routers.auth import get_company_id
 
 router = APIRouter(prefix="/api/convert", tags=["convert"])
 
 
-@router.post("/pdf-to-items")
+@router.post("/pdf-to-items", dependencies=[Depends(get_company_id)])
 async def pdf_to_items(file: UploadFile = File(...)):
     try:
         import pdfplumber

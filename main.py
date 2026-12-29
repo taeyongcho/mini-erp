@@ -61,6 +61,15 @@ def get_static_path():
     return os.path.join(base, "frontend", "dist")
 
 
+def find_static_file(root: str, path: str):
+    """화면 폴더(root) 안에 있는 파일이면 그 경로를, 아니면 None 을 돌려준다."""
+    root = os.path.abspath(root)
+    target = os.path.abspath(os.path.join(root, path))
+    if target.startswith(root + os.sep) and os.path.isfile(target):
+        return target
+    return None
+
+
 static_path = get_static_path()
 
 if os.path.exists(static_path):
@@ -73,8 +82,8 @@ if os.path.exists(static_path):
     @app.get("/{full_path:path}")
     def serve_spa(full_path: str):
         # /api/* 는 라우터에서 처리되므로 여기엔 도달하지 않음
-        file_path = os.path.join(static_path, full_path)
-        if os.path.exists(file_path) and os.path.isfile(file_path):
+        file_path = find_static_file(static_path, full_path)
+        if file_path:
             return FileResponse(file_path)
         # SPA 라우팅: 알 수 없는 경로는 index.html 반환
         return FileResponse(os.path.join(static_path, "index.html"))

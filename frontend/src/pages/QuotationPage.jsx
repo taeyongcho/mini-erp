@@ -81,6 +81,7 @@ export default function QuotationPage({ onNav, renderLayout, user }) {
       const token = localStorage.getItem('erp_token')
       const fd = new FormData(); fd.append('file', file)
       const r = await fetch('/api/convert/pdf-to-items', { method:'POST', headers: token?{Authorization:'Bearer '+token}:{}, body: fd })
+      if (r.status === 401) throw new Error('로그인 시간이 지났습니다. 다시 로그인하세요.')
       if (!r.ok) throw new Error('PDF 변환 실패')
       const d = await r.json()
       const pItems = (d.items||[]).map(it => ({ name: it.name, qty: it.qty||1, price: it.price||0 }))
